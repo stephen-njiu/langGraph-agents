@@ -1,12 +1,11 @@
-my_env2 = `PS C:\Generative_AI\lgp\Scripts\python.exe`
 
-# LangChain Graph: Modern Streaming AI Chat Platform
+# LangChain and LangGraph
 
 This project is a full-stack, production-ready AI chat platform built with:
 
 - **FastAPI** (Python) backend for streaming, persistence, and agent orchestration
 - **Next.js** (React, TypeScript) frontend for a modern, responsive chat UI
-- **Postgres** for persistent chat history and agent state
+- **Serveless Postgres** for persistent chat history and agent state
 - **LangGraph** and **LangChain** for advanced agent reasoning, tools, and streaming
 
 ---
