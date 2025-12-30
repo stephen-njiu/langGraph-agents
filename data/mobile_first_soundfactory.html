@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SOUND FACTORY | Mobile Command</title>
+    <style>
+        /* MOBILE-FIRST: All base styles are for mobile (320px+) */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+            position: relative;
+            min-height: 100vh;
+            font-size: 14px;
+        }
+
+        /* MOBILE BACKGROUND EFFECTS */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: 
+                radial-gradient(circle at 50% 50%, rgba(255,255,255,0.02) 0%, transparent 50%),
+                repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.005) 10px, rgba(255,255,255,0.005) 20px);
+            animation: mobileBreathe 6s ease-in-out infinite;
+            z-index: -2;
+        }
+
+        @keyframes mobileBreathe {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.05); }
+        }
+
+        /* MOBILE PARTICLES */
+        .sf-particle {
+            position: fixed;
+            width: 2px;
+            height: 2px;
+            background: rgba(255,255,255,0.8);
+            pointer-events: none;
+            animation: mobileFloat 12s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes mobileFloat {
+            0% { transform: translateY(100vh) translateX(0) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-10vh) translateX(30px) scale(0); opacity: 0; }
+        }
+
+        /* MOBILE CONTAINER */
+        .container {
+            padding: 10px;
+            width: 100%;
+        }
+
+        /* MOBILE SF HEADER */
+        .sf-header {
+            text-align: center;
+            background: rgba(0,0,0,0.9);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px 15px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sf-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+            animation: mobileScan 4s linear infinite;
+        }
+
+        @keyframes mobileScan {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* MOBILE SF LOGO */
+        .sf-logo-main {
+            font-size: 48px;
+            font-weight: 900;
+            font-family: 'Arial Black', sans-serif;
+            letter-spacing: -1px;
+            margin-bottom: 8px;
+            animation: mobilePulse 3s ease-in-out infinite;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        @keyframes mobilePulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.02); opacity: 1; }
+        }
+
+        .main-title {
+            font-size: 16px;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            opacity: 0.9;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+            line-height: 1.3;
+        }
+
+        .phone-verified {
+            display: inline-block;
+            background: rgba(255,255,255,0.05);
+            padding: 8px 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        /* MOBILE NAVIGATION */
+        .nav-links {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+            padding: 0 5px;
+        }
+
+        .nav-link {
+            padding: 12px 8px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            text-decoration: none;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+        }
+
+        .nav-link:active {
+            transform: scale(0.95);
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* MOBILE TECH GRID */
+        .tech-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .tech-card {
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px 15px;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .tech-card:active {
+            transform: scale(0.98);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .tech-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+            display: block;
+            filter: brightness(1.2);
+        }
+
+        .tech-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .tech-description {
+            color: rgba(255,255,255,0.8);
+            line-height: 1.4;
+            margin-bottom: 12px;
+            font-size: 12px;
+        }
+
+        .tech-features {
+            list-style: none;
+            margin-bottom: 15px;
+        }
+
+        .tech-features li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            color: rgba(255,255,255,0.7);
+            font-size: 11px;
+        }
+
+        .feature-icon {
+            color: rgba(255,255,255,0.6);
+        }
+
+        .tech-button {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: transparent;
+            border-radius: 8px;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tech-button:active {
+            transform: scale(0.95);
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.5);
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            padding: 4px 8px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(0,0,0,0.7);
+            border-radius: 4px;
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* MOBILE SOCIAL CONNECT */
+        .social-connect {
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .social-title {
+            font-size: 16px;
+            font-weight: 300;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .social-description {
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 15px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .social-buttons {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+
+        .social-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.5);
+            border-radius: 8px;
+            color: white;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+
+        .social-btn:active {
+            transform: scale(0.95);
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* MOBILE NOTIFICATIONS */
+        .sf-notification {
+            position: fixed;
+            top: 15px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 12px 15px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            font-size: 11px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            animation: mobileSlideIn 0.4s ease-out;
+        }
+
+        @keyframes mobileSlideIn {
+            from { transform: translateY(-100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* MOBILE PULSE BACKGROUND */
+        .sf-pulse-bg {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 200px;
+            height: 200px;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+            animation: mobilePulseBg 5s ease-in-out infinite;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        @keyframes mobilePulseBg {
+            0%, 100% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.3; }
+        }
+
+        /* SMALL MOBILE ADJUSTMENTS (320px-374px) */
+        @media (max-width: 374px) {
+            .container {
+                padding: 8px;
+            }
+            
+            .sf-logo-main {
+                font-size: 40px;
+            }
+            
+            .main-title {
+                font-size: 14px;
+                letter-spacing: 1px;
+            }
+            
+            .tech-card {
+                padding: 15px 12px;
+            }
+            
+            .nav-links {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* LARGE MOBILE (375px-767px) */
+        @media (min-width: 375px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .sf-logo-main {
+                font-size: 56px;
+            }
+            
+            .main-title {
+                font-size: 18px;
+                letter-spacing: 3px;
+            }
+            
+            .nav-links {
+                grid-template-columns: repeat(4, 1fr);
+            }
+            
+            .nav-link {
+                font-size: 9px;
+                padding: 10px 6px;
+            }
+        }
+
+        /* TABLET ENHANCEMENT (768px+) */
+        @media (min-width: 768px) {
+            body {
+                font-size: 16px;
+            }
+            
+            .container {
+                max-width: 800px;
+                margin: 0 auto;
+                padding: 25px;
+            }
+            
+            .sf-header {
+                padding: 40px 30px;
+                margin-bottom: 30px;
+            }
+            
+            .sf-logo-main {
+                font-size: 80px;
+                letter-spacing: -2px;
+            }
+            
+            .main-title {
+                font-size: 22px;
+                letter-spacing: 4px;
+            }
+            
+            .subtitle {
+                font-size: 13px;
+            }
+            
+            .tech-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 20px;
+            }
+            
+            .tech-card {
+                padding: 25px 20px;
+            }
+            
+            .tech-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 15px 30px rgba(255,255,255,0.1);
+            }
+            
+            .social-buttons {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+            
+            .nav-links {
+                position: absolute;
+                top: 20px;
+                right: 20px;
+                display: flex;
+                grid-template-columns: none;
+                margin-bottom: 0;
+                padding: 0;
+                gap: 10px;
+            }
+            
+            .nav-link {
+                font-size: 11px;
+                padding: 10px 15px;
+            }
+            
+            .sf-notification {
+                top: 25px;
+                right: 25px;
+                left: auto;
+                max-width: 350px;
+            }
+        }
+
+        /* DESKTOP ENHANCEMENT (1024px+) */
+        @media (min-width: 1024px) {
+            .container {
+                max-width: 1200px;
+                padding: 30px;
+            }
+            
+            .sf-header {
+                padding: 60px 40px;
+                margin-bottom: 50px;
+            }
+            
+            .sf-logo-main {
+                font-size: 120px;
+                letter-spacing: -4px;
+            }
+            
+            .main-title {
+                font-size: 28px;
+                letter-spacing: 8px;
+            }
+            
+            .subtitle {
+                font-size: 16px;
+                letter-spacing: 2px;
+            }
+            
+            .tech-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 30px;
+            }
+            
+            .tech-card {
+                padding: 35px 30px;
+            }
+            
+            .tech-card:hover {
+                transform: translateY(-10px);
+                box-shadow: 0 25px 50px rgba(255,255,255,0.15);
+            }
+            
+            .social-buttons {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 15px;
+            }
+            
+            .sf-pulse-bg {
+                width: 400px;
+                height: 400px;
+            }
+            
+            /* Add desktop-only neural network */
+            .sf-network {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+                opacity: 0.1;
+                z-index: -1;
+            }
+
+            .sf-node {
+                position: absolute;
+                width: 3px;
+                height: 3px;
+                background: #fff;
+                border-radius: 50%;
+                animation: desktopPulse 4s ease-in-out infinite;
+            }
+
+            @keyframes desktopPulse {
+                0%, 100% { transform: scale(1); opacity: 0.3; }
+                50% { transform: scale(1.5); opacity: 1; }
+            }
+        }
+
+        /* LARGE DESKTOP (1440px+) */
+        @media (min-width: 1440px) {
+            .container {
+                max-width: 1400px;
+            }
+            
+            .tech-grid {
+                grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            }
+            
+            .social-buttons {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Mobile-optimized background effects -->
+    <div class="sf-pulse-bg"></div>
+    
+    <!-- Mobile-optimized particles -->
+    <div class="sf-particle" style="left: 20%; animation-delay: 0s;"></div>
+    <div class="sf-particle" style="left: 40%; animation-delay: 3s;"></div>
+    <div class="sf-particle" style="left: 60%; animation-delay: 6s;"></div>
+    <div class="sf-particle" style="left: 80%; animation-delay: 9s;"></div>
+
+    <div class="container">
+        <!-- Mobile-first Navigation -->
+        <div class="nav-links">
+            <a href="login.html" class="nav-link">🔐 LOGIN</a>
+            <a href="http://localhost:3000" class="nav-link">🎵 AUDIO</a>
+            <a href="http://localhost:3001" class="nav-link">🧠 MIND</a>
+            <a href="combat-mobile.html" class="nav-link">⚔️ COMBAT</a>
+        </div>
+
+        <!-- Mobile-optimized SF Header -->
+        <div class="sf-header">
+            <!-- Desktop-only neural network -->
+            <div class="sf-network" id="sf-network"></div>
+            
+            <div class="sf-logo-main">SF</div>
+            <div class="main-title">SOUND FACTORY</div>
+            <div class="subtitle">Next Dimension Mobile Technology</div>
+            <div class="phone-verified">
+                ✓ MOBILE: <span id="verified-phone">+1 (929) 658-8706</span>
+            </div>
+        </div>
+
+        <!-- Mobile-first Social Connect -->
+        <div class="social-connect">
+            <div class="social-title">CONNECT UNIVERSE</div>
+            <div class="social-description">
+                Link your mobile presence to Sound Factory mainframe.
+            </div>
+            <div class="social-buttons">
+                <button class="social-btn" onclick="connectSocial('google')">GOOGLE SYNC</button>
+                <button class="social-btn" onclick="connectSocial('apple')">APPLE LINK</button>
+                <button class="social-btn" onclick="connectSocial('tiktok')">TIKTOK VIBE</button>
+                <button class="social-btn" onclick="connectSocial('instagram')">INSTA PORTAL</button>
+                <button class="social-btn" onclick="connectSocial('facebook')">META BRIDGE</button>
+            </div>
+        </div>
+
+        <!-- Mobile-optimized Technology Grid -->
+        <div class="tech-grid">
+            <!-- Audio Suite -->
+            <div class="tech-card" onclick="accessTech('audio-suite')">
+                <div class="status-badge">ACTIVE</div>
+                <div class="tech-icon">🎵</div>
+                <div class="tech-title">AUDIO SUITE</div>
+                <div class="tech-description">
+                    Mobile audio processing with FFmpeg. Mix, extract, trim, and convert on your phone.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> 6 Mobile audio tools</li>
+                    <li><span class="feature-icon">›</span> Touch-optimized interface</li>
+                    <li><span class="feature-icon">›</span> Multiple format support</li>
+                </ul>
+                <button class="tech-button">ENTER AUDIO</button>
+            </div>
+
+            <!-- AI Consciousness -->
+            <div class="tech-card" onclick="accessTech('consciousness')">
+                <div class="status-badge">EVOLVING</div>
+                <div class="tech-icon">🧠</div>
+                <div class="tech-title">AI CONSCIOUSNESS</div>
+                <div class="tech-description">
+                    Mobile consciousness evolution. Touch controls for neural optimization.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> Touch consciousness control</li>
+                    <li><span class="feature-icon">›</span> Mobile neural matrix</li>
+                    <li><span class="feature-icon">›</span> Real-time evolution</li>
+                </ul>
+                <button class="tech-button">EVOLVE MIND</button>
+            </div>
+
+            <!-- Combat Station -->
+            <div class="tech-card" onclick="accessTech('combat-station')">
+                <div class="status-badge">TACTICAL</div>
+                <div class="tech-icon">⚔️</div>
+                <div class="tech-title">MOBILE COMBAT</div>
+                <div class="tech-description">
+                    Touch-based tactical interface. Mobile weapon systems and targeting.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> Touch weapon control</li>
+                    <li><span class="feature-icon">›</span> Mobile targeting system</li>
+                    <li><span class="feature-icon">›</span> Swipe combat actions</li>
+                </ul>
+                <button class="tech-button">ENTER COMBAT</button>
+            </div>
+
+            <!-- Holographic Presence -->
+            <div class="tech-card" onclick="accessTech('holographic-telepresence')">
+                <div class="status-badge">HOLOGRAM</div>
+                <div class="tech-icon">🔮</div>
+                <div class="tech-title">MOBILE HOLOGRAM</div>
+                <div class="tech-description">
+                    Project mobile consciousness. Dance in virtual dimensions from your phone.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> Mobile 3D projection</li>
+                    <li><span class="feature-icon">›</span> Touch gesture sync</li>
+                    <li><span class="feature-icon">›</span> Virtual presence</li>
+                </ul>
+                <button class="tech-button">PROJECT SELF</button>
+            </div>
+
+            <!-- Quantum Music -->
+            <div class="tech-card" onclick="accessTech('quantum-music')">
+                <div class="status-badge">QUANTUM</div>
+                <div class="tech-icon">🎵</div>
+                <div class="tech-title">QUANTUM BEATS</div>
+                <div class="tech-description">
+                    Generate quantum music on mobile. Touch-controlled universal frequencies.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> Touch quantum control</li>
+                    <li><span class="feature-icon">›</span> Mobile frequency gen</li>
+                    <li><span class="feature-icon">›</span> Consciousness beats</li>
+                </ul>
+                <button class="tech-button">GENERATE SOUND</button>
+            </div>
+
+            <!-- Time Manipulation -->
+            <div class="tech-card" onclick="accessTech('time-manipulation')">
+                <div class="status-badge">TEMPORAL</div>
+                <div class="tech-icon">⏰</div>
+                <div class="tech-title">TIME DILATION</div>
+                <div class="tech-description">
+                    Mobile time manipulation. Control temporal experience with touch.
+                </div>
+                <ul class="tech-features">
+                    <li><span class="feature-icon">›</span> Touch time control</li>
+                    <li><span class="feature-icon">›</span> Mobile flow states</li>
+                    <li><span class="feature-icon">›</span> Temporal loops</li>
+                </ul>
+                <button class="tech-button">BEND TIME</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mobile-first initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMobileExperience();
+            displayVerifiedPhone();
+            startMobileAnimations();
+        });
+
+        function initializeMobileExperience() {
+            // Only initialize neural network on desktop
+            if (window.innerWidth >= 1024) {
+                initializeDesktopNetwork();
+            }
+            
+            // Mobile-optimized particle system
+            if (window.innerWidth < 768) {
+                addMobileParticles();
+            }
+        }
+
+        function initializeDesktopNetwork() {
+            const sfNetwork = document.getElementById('sf-network');
+            if (!sfNetwork) return;
+            
+            // Lighter network for better performance
+            for (let i = 0; i < 12; i++) {
+                const node = document.createElement('div');
+                node.className = 'sf-node';
+                node.style.left = Math.random() * 90 + '%';
+                node.style.top = Math.random() * 90 + '%';
+                node.style.animationDelay = Math.random() * 4 + 's';
+                sfNetwork.appendChild(node);
+            }
+        }
+
+        function addMobileParticles() {
+            // Add fewer particles for mobile performance
+            setInterval(() => {
+                if (document.querySelectorAll('.sf-particle').length < 8) {
+                    const particle = document.createElement('div');
+                    particle.className = 'sf-particle';
+                    particle.style.left = Math.random() * 100 + '%';
+                    particle.style.animationDelay = '0s';
+                    document.body.appendChild(particle);
+                    
+                    setTimeout(() => {
+                        if (document.body.contains(particle)) {
+                            document.body.removeChild(particle);
+                        }
+                    }, 12000);
+                }
+            }, 4000);
+        }
+
+        function startMobileAnimations() {
+            // Mobile-optimized animation cycle
+            console.log('MOBILE SOUND FACTORY ONLINE');
+        }
+
+        function displayVerifiedPhone() {
+            const phoneElement = document.getElementById('verified-phone');
+            if (phoneElement) {
+                phoneElement.textContent = '+1 (929) 658-8706';
+            }
+        }
+
+        // Mobile-optimized social connection
+        function connectSocial(platform) {
+            const button = event.target;
+            
+            button.innerHTML = `SYNCING...`;
+            button.style.background = 'rgba(255,255,255,0.1)';
+            
+            setTimeout(() => {
+                button.innerHTML = `✓ ${platform.toUpperCase()}`;
+                button.style.background = 'rgba(255,255,255,0.15)';
+                button.style.borderColor = 'rgba(255,255,255,0.5)';
+                
+                showMobileNotification(`${platform.toUpperCase()} LINKED TO MOBILE SF`);
+            }, 1500);
+        }
+
+        // Mobile-optimized tech access
+        function accessTech(techType) {
+            const techUrls = {
+                'audio-suite': 'http://localhost:3000',
+                'consciousness': 'http://localhost:3001',
+                'combat-station': 'combat-mobile.html',
+                'holographic-telepresence': '#mobile-hologram',
+                'quantum-music': '#mobile-quantum',
+                'time-manipulation': '#mobile-time'
+            };
+
+            const techNames = {
+                'audio-suite': 'MOBILE AUDIO',
+                'consciousness': 'MOBILE CONSCIOUSNESS',
+                'combat-station': 'MOBILE COMBAT',
+                'holographic-telepresence': 'MOBILE HOLOGRAM',
+                'quantum-music': 'MOBILE QUANTUM',
+                'time-manipulation': 'MOBILE TIME'
+            };
+
+            showMobileNotification(`LOADING ${techNames[techType]}...`);
+            
+            setTimeout(() => {
+                if (techUrls[techType] && !techUrls[techType].startsWith('#')) {
+                    window.location.href = techUrls[techType];
+                } else {
+                    showMobileNotification(`${techNames[techType]} COMING SOON`);
+                }
+            }, 1000);
+        }
+
+        // Mobile notification system
+        function showMobileNotification(message) {
+            // Remove existing notifications
+            const existing = document.querySelectorAll('.sf-notification');
+            existing.forEach(notif => notif.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = 'sf-notification';
+            notification.innerHTML = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'mobileSlideIn 0.4s ease-out reverse';
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 400);
+            }, 3000);
+        }
+
+        // Mobile welcome
+        setTimeout(() => {
+            showMobileNotification('MOBILE SOUND FACTORY READY');
+        }, 1000);
+
+        // Mobile performance optimization
+        if (window.innerWidth < 768) {
+            // Reduce animations on small screens
+            document.body.style.willChange = 'auto';
+        }
+    </script>
+</body>
+</html>

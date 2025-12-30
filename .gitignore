@@ -1,0 +1,423 @@
+# ============================================
+# COMPREHENSIVE .GITIGNORE
+# FastAPI (Python) + Next.js (Node) Project
+# ============================================
+
+# ============================================
+# PYTHON / FASTAPI
+# ============================================
+
+# Virtual Environments (nested anywhere)
+**/genai/
+**/venv/
+**/env/
+**/ENV/
+**/virtualenv/
+**/.venv/
+**/.env/
+**/poetry-env/
+
+# Python bytecode
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.so
+**/.Python
+
+# Distribution / packaging
+**/build/
+**/develop-eggs/
+**/dist/
+**/downloads/
+**/eggs/
+**/.eggs/
+**/lib/
+**/lib64/
+**/parts/
+**/sdist/
+**/var/
+**/wheels/
+**/share/python-wheels/
+**/*.egg-info/
+**/.installed.cfg
+**/*.egg
+**/MANIFEST
+
+# PyInstaller
+**/*.manifest
+**/*.spec
+
+# Unit test / coverage reports
+**/htmlcov/
+**/.tox/
+**/.nox/
+**/.coverage
+**/.coverage.*
+**/.cache
+**/nosetests.xml
+**/coverage.xml
+**/*.cover
+**/*.py,cover
+**/.hypothesis/
+**/.pytest_cache/
+**/cover/
+
+# Translations
+**/*.mo
+**/*.pot
+
+# Django stuff (if you use it):
+**/local_settings.py
+**/db.sqlite3
+**/db.sqlite3-journal
+
+# Flask stuff (if you use it):
+**/instance/
+**/.webassets-cache
+
+# Scrapy stuff (if you use it):
+**/.scrapy
+
+# Sphinx documentation
+**/docs/_build/
+
+# PyBuilder
+**/.pybuilder/
+**/target/
+
+# Jupyter Notebook
+**/.ipynb_checkpoints
+
+# IPython
+**/profile_default/
+**/ipython_config.py
+
+# pyenv
+**/.python-version
+
+# pipenv
+**/Pipfile.lock
+
+# poetry
+**/poetry.lock
+
+# pdm
+**/.pdm.toml
+**/.pdm-python
+**/__pypackages__/
+
+# PEP 582
+**/__pypackages__/
+
+# Celery stuff
+**/celerybeat-schedule
+**/celerybeat.pid
+
+# SageMath parsed files
+**/*.sage.py
+
+# Spyder project settings
+**/.spyderproject
+**/.spyproject
+
+# Rope project settings
+**/.ropeproject
+
+# mkdocs documentation
+**/site
+
+# mypy
+**/.mypy_cache/
+**/.dmypy.json
+**/dmypy.json
+
+# Pyre type checker
+**/.pyre/
+
+# pytype static type analyzer
+**/.pytype/
+
+# Cython debug symbols
+**/cython_debug/
+
+# ============================================
+# NODE.JS / NEXT.JS
+# ============================================
+
+# Dependencies (nested anywhere)
+**/node_modules/
+**/jspm_packages/
+
+# Next.js build output
+**/.next/
+**/out/
+**/build/
+**/.vercel
+
+# Production
+**/dist
+
+# Testing
+**/coverage
+**/.nyc_output
+
+# Misc
+**/.DS_Store
+**/*.pem
+
+# Debug logs
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+**/lerna-debug.log*
+**/.pnpm-debug.log*
+
+# Local env files (CRITICAL - nested anywhere)
+**/.env
+**/.env.local
+**/.env.development
+**/.env.development.local
+**/.env.test
+**/.env.test.local
+**/.env.production
+**/.env.production.local
+**/.env*.local
+
+# Vercel
+**/.vercel
+
+# Typescript
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Turborepo
+**/.turbo
+
+# Package managers
+**/pnpm-lock.yaml
+**/yarn.lock
+**/package-lock.json
+
+# ============================================
+# IDEs and EDITORS
+# ============================================
+
+# VSCode
+**/.vscode/
+!**/.vscode/extensions.json
+!**/.vscode/settings.json.example
+
+# IntelliJ IDEA / PyCharm / WebStorm
+**/.idea/
+**/*.iml
+**/*.iws
+**/*.ipr
+**/out/
+
+# Sublime Text
+**/*.sublime-workspace
+**/*.sublime-project
+
+# Vim
+**/*.swp
+**/*.swo
+**/*~
+**/.vim/
+
+# Emacs
+**/*~
+**/#*#
+**/.#*
+
+# ============================================
+# OPERATING SYSTEMS
+# ============================================
+
+# macOS
+**/.DS_Store
+**/.AppleDouble
+**/.LSOverride
+**/Icon
+**/.DocumentRevisions-V100
+**/.fseventsd
+**/.Spotlight-V100
+**/.TemporaryItems
+**/.Trashes
+**/.VolumeIcon.icns
+**/.com.apple.timemachine.donotpresent
+**/.AppleDB
+**/.AppleDesktop
+**/Network Trash Folder
+**/Temporary Items
+**/.apdisk
+
+# Windows
+**/Thumbs.db
+**/Thumbs.db:encryptable
+**/ehthumbs.db
+**/ehthumbs_vista.db
+**/*.stackdump
+**/[Dd]esktop.ini
+**/$RECYCLE.BIN/
+**/*.cab
+**/*.msi
+**/*.msix
+**/*.msm
+**/*.msp
+**/*.lnk
+
+# Linux
+**/.directory
+**/.Trash-*
+**/.nfs*
+
+# ============================================
+# DATABASES
+# ============================================
+
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.sql
+**/*.log
+**/logs/
+
+# PostgreSQL
+**/postgresql/
+
+# Redis
+**/dump.rdb
+
+# MongoDB
+**/data/db/
+
+# ============================================
+# CLOUD & DEPLOYMENT
+# ============================================
+
+# AWS
+**/.aws/
+**/.elasticbeanstalk/
+
+# Google Cloud
+**/.gcloud/
+**/gcloud-config/
+
+# Heroku
+**/.heroku/
+
+# Docker
+**/.dockerignore
+**/docker-compose.override.yml
+
+# Kubernetes
+**/kubeconfig
+
+# Terraform
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.backup
+**/*.tfvars
+
+# ============================================
+# SECURITY & SECRETS
+# ============================================
+
+# API Keys and Secrets (nested anywhere)
+**/*.pem
+**/*.key
+**/*.cert
+**/*.crt
+**/secrets.json
+**/secrets.yml
+**/secrets.yaml
+**/.secrets/
+**/credentials.json
+**/serviceAccount.json
+**/*-credentials.json
+**/*.env.vault
+
+# SSH Keys
+**/.ssh/
+**/id_rsa
+**/id_rsa.pub
+**/id_ed25519
+**/id_ed25519.pub
+
+# ============================================
+# MEDIA & UPLOADS
+# ============================================
+
+**/uploads/
+**/media/
+**/static/uploads/
+**/public/uploads/
+**/*.mp4
+**/*.avi
+**/*.mov
+**/*.wmv
+# Uncomment if you want to ignore large images
+# **/*.jpg
+# **/*.jpeg
+# **/*.png
+# **/*.gif
+
+# ============================================
+# CACHE & TEMPORARY FILES
+# ============================================
+
+**/tmp/
+**/temp/
+**/.cache/
+**/.temp/
+**/*.tmp
+**/*.bak
+**/*.swp
+**/*.swo
+**/*.log
+**/.eslintcache
+**/.stylelintcache
+**/.parcel-cache/
+
+# ============================================
+# TESTING & CI/CD
+# ============================================
+
+**/.pytest_cache/
+**/.coverage
+**/htmlcov/
+**/test-results/
+**/playwright-report/
+**/test-output/
+
+# ============================================
+# MISCELLANEOUS
+# ============================================
+
+# Sentry
+**/.sentryclirc
+
+# Bundle analysis
+**/.bundle-analyzer/
+**/bundle-stats.json
+
+# Storybook
+**/storybook-static/
+
+# GraphQL
+**/schema.graphql.json
+**/introspection.json
+
+# ============================================
+# PROJECT-SPECIFIC
+# (Add your custom ignores below)
+# ============================================
+
+# Example: Specific nested env directory
+# /backend/genai/
+
+# Example: Specific config files you don't want to commit
+# /config/local.yml
+
+# Example: Generated files
+# /generated/

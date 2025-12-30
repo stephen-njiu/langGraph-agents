@@ -1,0 +1,1539 @@
+#!/bin/bash
+# SoundFactory Complete Deployment Package
+# Phone Verification + Real Social Logins (Facebook, Instagram, TikTok)
+
+echo "🚀 Creating SoundFactory Complete Deployment Package..."
+
+# Create project structure
+mkdir -p soundfactory-complete/{lambda,website,lib,config}
+cd soundfactory-complete
+
+# =============================================================================
+# PACKAGE.JSON
+# =============================================================================
+cat > package.json << 'EOF'
+{
+  "name": "soundfactory-complete",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "tsc",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy"
+  },
+  "dependencies": {
+    "@aws-cdk/core": "^1.204.0",
+    "@aws-cdk/aws-lambda": "^1.204.0",
+    "@aws-cdk/aws-apigateway": "^1.204.0",
+    "@aws-cdk/aws-dynamodb": "^1.204.0",
+    "@aws-cdk/aws-s3": "^1.204.0",
+    "@aws-cdk/aws-cloudfront": "^1.204.0",
+    "@aws-cdk/aws-s3-deployment": "^1.204.0",
+    "@aws-cdk/aws-certificatemanager": "^1.204.0",
+    "@aws-cdk/aws-route53": "^1.204.0",
+    "@aws-cdk/aws-route53-targets": "^1.204.0",
+    "@aws-cdk/aws-secretsmanager": "^1.204.0"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "typescript": "^4.8.0",
+    "aws-cdk": "^1.204.0"
+  }
+}
+EOF
+
+# =============================================================================
+# CDK APP
+# =============================================================================
+cat > app.ts << 'EOF'
+#!/usr/bin/env node
+import * as cdk from '@aws-cdk/core';
+import { SoundFactoryStack } from './lib/soundfactory-stack';
+
+const app = new cdk.App();
+new SoundFactoryStack(app, 'SoundFactoryStack', {
+  env: {
+    account: process.env.CDK_DEFAULT_ACCOUNT,
+    region: process.env.CDK_DEFAULT_REGION || 'us-east-1',
+  },
+});
+EOF
+
+# =============================================================================
+# CDK STACK WITH SOCIAL LOGINS
+# =============================================================================
+cat > lib/soundfactory-stack.ts << 'EOF'
+import * as cdk from '@aws-cdk/core';
+import * as lambda from '@aws-cdk/aws-lambda';
+import * as apigateway from '@aws-cdk/aws-apigateway';
+import * as dynamodb from '@aws-cdk/aws-dynamodb';
+import * as s3 from '@aws-cdk/aws-s3';
+import * as cloudfront from '@aws-cdk/aws-cloudfront';
+import * as s3deploy from '@aws-cdk/aws-s3-deployment';
+import * as secretsmanager from '@aws-cdk/aws-secretsmanager';
+
+export class SoundFactoryStack extends cdk.Stack {
+  constructor(scope: cdk.Construct, id: string, props?: cdk.StackProps) {
+    super(scope, id, props);
+
+    // Secrets for API keys
+    const socialSecrets = new secretsmanager.Secret(this, 'SocialLoginSecrets', {
+      secretName: 'soundfactory-social-keys',
+      description: 'Social media API keys for SoundFactory',
+      generateSecretString: {
+        secretStringTemplate: JSON.stringify({
+          FACEBOOK_APP_ID: 'your_facebook_app_id',
+          FACEBOOK_APP_SECRET: 'your_facebook_app_secret',
+          INSTAGRAM_CLIENT_ID: 'your_instagram_client_id',
+          INSTAGRAM_CLIENT_SECRET: 'your_instagram_client_secret',
+          TIKTOK_CLIENT_KEY: 'your_tiktok_client_key',
+          TIKTOK_CLIENT_SECRET: 'your_tiktok_client_secret',
+          SIGNALWIRE_PROJECT_ID: 'your_signalwire_project_id',
+          SIGNALWIRE_TOKEN: 'your_signalwire_token',
+          SIGNALWIRE_SPACE_URL: 'yourspace.signalwire.com',
+          FROM_PHONE_NUMBER: '+1234567890'
+        }),
+        generateStringKey: 'unused'
+      }
+    });
+
+    // DynamoDB Tables
+    const phoneTable = new dynamodb.Table(this, 'PhoneVerifications', {
+      tableName: 'phone-verifications',
+      partitionKey: { name: 'phoneNumber', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'expiresAt',
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    const usersTable = new dynamodb.Table(this, 'SoundFactoryUsers', {
+      tableName: 'soundfactory-users',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    const sessionsTable = new dynamodb.Table(this, 'UserSessions', {
+      tableName: 'user-sessions',
+      partitionKey: { name: 'sessionId', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'expiresAt',
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    // Lambda Functions
+    const sendSMSLambda = new lambda.Function(this, 'SendSMSFunction', {
+      runtime: lambda.Runtime.NODEJS_18_X,
+      handler: 'sendSMSCode.handler',
+      code: lambda.Code.fromAsset('lambda'),
+      environment: {
+        SECRETS_ARN: socialSecrets.secretArn
+      },
+      timeout: cdk.Duration.seconds(30)
+    });
+
+    const verifySMSLambda = new lambda.Function(this, 'VerifySMSFunction', {
+      runtime: lambda.Runtime.NODEJS_18_X,
+      handler: 'verifySMSCode.handler',
+      code: lambda.Code.fromAsset('lambda'),
+      environment: {
+        SECRETS_ARN: socialSecrets.secretArn
+      },
+      timeout: cdk.Duration.seconds(30)
+    });
+
+    const socialAuthLambda = new lambda.Function(this, 'SocialAuthFunction', {
+      runtime: lambda.Runtime.NODEJS_18_X,
+      handler: 'socialAuth.handler',
+      code: lambda.Code.fromAsset('lambda'),
+      environment: {
+        SECRETS_ARN: socialSecrets.secretArn,
+        USERS_TABLE: usersTable.tableName,
+        SESSIONS_TABLE: sessionsTable.tableName
+      },
+      timeout: cdk.Duration.seconds(30)
+    });
+
+    const socialCallbackLambda = new lambda.Function(this, 'SocialCallbackFunction', {
+      runtime: lambda.Runtime.NODEJS_18_X,
+      handler: 'socialCallback.handler',
+      code: lambda.Code.fromAsset('lambda'),
+      environment: {
+        SECRETS_ARN: socialSecrets.secretArn,
+        USERS_TABLE: usersTable.tableName,
+        SESSIONS_TABLE: sessionsTable.tableName
+      },
+      timeout: cdk.Duration.seconds(30)
+    });
+
+    // Grant permissions
+    phoneTable.grantReadWriteData(sendSMSLambda);
+    phoneTable.grantReadWriteData(verifySMSLambda);
+    usersTable.grantReadWriteData(socialAuthLambda);
+    usersTable.grantReadWriteData(socialCallbackLambda);
+    sessionsTable.grantReadWriteData(socialAuthLambda);
+    sessionsTable.grantReadWriteData(socialCallbackLambda);
+    socialSecrets.grantRead(sendSMSLambda);
+    socialSecrets.grantRead(verifySMSLambda);
+    socialSecrets.grantRead(socialAuthLambda);
+    socialSecrets.grantRead(socialCallbackLambda);
+
+    // API Gateway
+    const api = new apigateway.RestApi(this, 'SoundFactoryAPI', {
+      restApiName: 'SoundFactory Complete API',
+      description: 'Phone verification + Social login API for SoundFactory',
+      defaultCorsPreflightOptions: {
+        allowOrigins: apigateway.Cors.ALL_ORIGINS,
+        allowMethods: apigateway.Cors.ALL_METHODS,
+        allowHeaders: ['Content-Type', 'Authorization']
+      }
+    });
+
+    // API Routes
+    const apiResource = api.root.addResource('api');
+    
+    // SMS Routes
+    const smsResource = apiResource.addResource('sms');
+    smsResource.addResource('send').addMethod('POST', new apigateway.LambdaIntegration(sendSMSLambda));
+    smsResource.addResource('verify').addMethod('POST', new apigateway.LambdaIntegration(verifySMSLambda));
+    
+    // Social Auth Routes
+    const authResource = apiResource.addResource('auth');
+    authResource.addResource('{platform}').addMethod('GET', new apigateway.LambdaIntegration(socialAuthLambda));
+    
+    const callbackResource = apiResource.addResource('callback');
+    callbackResource.addResource('{platform}').addMethod('GET', new apigateway.LambdaIntegration(socialCallbackLambda));
+
+    // S3 Website
+    const websiteBucket = new s3.Bucket(this, 'SoundFactoryWebsite', {
+      bucketName: 'live-soundfactorynyc-com-' + Math.random().toString(36).substring(7),
+      websiteIndexDocument: 'index.html',
+      publicReadAccess: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
+    // CloudFront Distribution
+    const distribution = new cloudfront.CloudFrontWebDistribution(this, 'SoundFactoryDistribution', {
+      originConfigs: [
+        {
+          s3OriginSource: {
+            s3BucketSource: websiteBucket
+          },
+          behaviors: [{ 
+            isDefaultBehavior: true,
+            compress: true,
+            allowedMethods: cloudfront.CloudFrontAllowedMethods.GET_HEAD_OPTIONS
+          }]
+        }
+      ]
+    });
+
+    // Deploy website
+    new s3deploy.BucketDeployment(this, 'DeployWebsite', {
+      sources: [s3deploy.Source.asset('website')],
+      destinationBucket: websiteBucket,
+      distribution,
+      distributionPaths: ['/*']
+    });
+
+    // Outputs
+    new cdk.CfnOutput(this, 'APIEndpoint', {
+      value: api.url,
+      description: 'API Gateway endpoint'
+    });
+
+    new cdk.CfnOutput(this, 'WebsiteURL', {
+      value: `https://${distribution.domainName}`,
+      description: 'CloudFront website URL'
+    });
+
+    new cdk.CfnOutput(this, 'SecretsManagerArn', {
+      value: socialSecrets.secretArn,
+      description: 'Update this with your real API keys'
+    });
+  }
+}
+EOF
+
+# =============================================================================
+# LAMBDA FUNCTIONS
+# =============================================================================
+
+# SMS Send Function
+cat > lambda/sendSMSCode.js << 'EOF'
+const { RestClient } = require('@signalwire/node');
+const AWS = require('aws-sdk');
+const crypto = require('crypto');
+
+const dynamo = new AWS.DynamoDB.DocumentClient();
+const secrets = new AWS.SecretsManager();
+
+exports.handler = async (event) => {
+  try {
+    // Get secrets
+    const secretsData = await secrets.getSecretValue({
+      SecretId: process.env.SECRETS_ARN
+    }).promise();
+    const config = JSON.parse(secretsData.SecretString);
+
+    const body = JSON.parse(event.body);
+    const phoneNumber = body.phoneNumber;
+    
+    if (!phoneNumber || phoneNumber.length < 12) {
+      return response(400, { success: false, error: 'Invalid phone number' });
+    }
+
+    const code = crypto.randomInt(100000, 999999).toString();
+    const ttl = Math.floor(Date.now() / 1000) + 600;
+
+    // Store in DynamoDB
+    await dynamo.put({
+      TableName: 'phone-verifications',
+      Item: {
+        phoneNumber,
+        code,
+        expiresAt: ttl,
+        attempts: 0,
+        status: 'sent'
+      }
+    }).promise();
+
+    // Send SMS via SignalWire
+    const client = new RestClient(
+      config.SIGNALWIRE_PROJECT_ID,
+      config.SIGNALWIRE_TOKEN,
+      { signalwireSpaceUrl: config.SIGNALWIRE_SPACE_URL }
+    );
+
+    await client.messages.create({
+      from: config.FROM_PHONE_NUMBER,
+      to: phoneNumber,
+      body: `Your SoundFactory access code is: ${code}`
+    });
+
+    return response(200, { success: true });
+  } catch (err) {
+    console.error('Error:', err);
+    return response(500, { success: false, error: 'Internal server error' });
+  }
+};
+
+function response(statusCode, body) {
+  return {
+    statusCode,
+    headers: { 
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'POST,OPTIONS'
+    },
+    body: JSON.stringify(body)
+  };
+}
+EOF
+
+# SMS Verify Function
+cat > lambda/verifySMSCode.js << 'EOF'
+const AWS = require('aws-sdk');
+const crypto = require('crypto');
+
+const dynamo = new AWS.DynamoDB.DocumentClient();
+
+exports.handler = async (event) => {
+  try {
+    const body = JSON.parse(event.body);
+    const { phoneNumber, code } = body;
+    
+    if (!phoneNumber || !code) {
+      return response(400, { success: false, error: 'Phone and code required' });
+    }
+
+    const result = await dynamo.get({
+      TableName: 'phone-verifications',
+      Key: { phoneNumber }
+    }).promise();
+
+    const record = result.Item;
+    if (!record) {
+      return response(400, { success: false, error: 'No verification found' });
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    if (now > record.expiresAt) {
+      await dynamo.delete({ TableName: 'phone-verifications', Key: { phoneNumber } }).promise();
+      return response(400, { success: false, error: 'Code expired' });
+    }
+
+    if (record.attempts >= 3) {
+      return response(400, { success: false, error: 'Too many attempts' });
+    }
+
+    if (record.code !== code) {
+      await dynamo.update({
+        TableName: 'phone-verifications',
+        Key: { phoneNumber },
+        UpdateExpression: 'SET attempts = attempts + :inc',
+        ExpressionAttributeValues: { ':inc': 1 }
+      }).promise();
+      return response(400, { success: false, error: 'Invalid code' });
+    }
+
+    // Success - clean up and create session
+    await dynamo.delete({ TableName: 'phone-verifications', Key: { phoneNumber } }).promise();
+    
+    const sessionToken = crypto.randomBytes(32).toString('hex');
+    
+    return response(200, { 
+      success: true,
+      token: sessionToken,
+      phoneNumber,
+      message: 'Verified successfully'
+    });
+
+  } catch (err) {
+    console.error('Error:', err);
+    return response(500, { success: false, error: 'Internal server error' });
+  }
+};
+
+function response(statusCode, body) {
+  return {
+    statusCode,
+    headers: { 
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'POST,OPTIONS'
+    },
+    body: JSON.stringify(body)
+  };
+}
+EOF
+
+# Social Auth Function
+cat > lambda/socialAuth.js << 'EOF'
+const AWS = require('aws-sdk');
+const secrets = new AWS.SecretsManager();
+
+exports.handler = async (event) => {
+  try {
+    const platform = event.pathParameters.platform;
+    const baseUrl = `https://${event.requestContext.domainName}/${event.requestContext.stage}`;
+    
+    // Get secrets
+    const secretsData = await secrets.getSecretValue({
+      SecretId: process.env.SECRETS_ARN
+    }).promise();
+    const config = JSON.parse(secretsData.SecretString);
+
+    let authUrl;
+    const redirectUri = `${baseUrl}/api/callback/${platform}`;
+
+    switch (platform) {
+      case 'facebook':
+        authUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+          `client_id=${config.FACEBOOK_APP_ID}&` +
+          `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+          `scope=email,public_profile&` +
+          `response_type=code&` +
+          `state=${generateState()}`;
+        break;
+
+      case 'instagram':
+        authUrl = `https://api.instagram.com/oauth/authorize?` +
+          `client_id=${config.INSTAGRAM_CLIENT_ID}&` +
+          `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+          `scope=user_profile,user_media&` +
+          `response_type=code&` +
+          `state=${generateState()}`;
+        break;
+
+      case 'tiktok':
+        authUrl = `https://www.tiktok.com/auth/authorize/?` +
+          `client_key=${config.TIKTOK_CLIENT_KEY}&` +
+          `scope=user.info.basic&` +
+          `response_type=code&` +
+          `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+          `state=${generateState()}`;
+        break;
+
+      default:
+        return response(400, { error: 'Unsupported platform' });
+    }
+
+    return {
+      statusCode: 302,
+      headers: {
+        'Location': authUrl,
+        'Access-Control-Allow-Origin': '*'
+      }
+    };
+
+  } catch (err) {
+    console.error('Error:', err);
+    return response(500, { error: 'Internal server error' });
+  }
+};
+
+function generateState() {
+  return require('crypto').randomBytes(16).toString('hex');
+}
+
+function response(statusCode, body) {
+  return {
+    statusCode,
+    headers: { 
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*'
+    },
+    body: JSON.stringify(body)
+  };
+}
+EOF
+
+# Social Callback Function
+cat > lambda/socialCallback.js << 'EOF'
+const AWS = require('aws-sdk');
+const https = require('https');
+const crypto = require('crypto');
+
+const dynamo = new AWS.DynamoDB.DocumentClient();
+const secrets = new AWS.SecretsManager();
+
+exports.handler = async (event) => {
+  try {
+    const platform = event.pathParameters.platform;
+    const code = event.queryStringParameters.code;
+    
+    if (!code) {
+      return redirectToApp('error=no_code');
+    }
+
+    // Get secrets
+    const secretsData = await secrets.getSecretValue({
+      SecretId: process.env.SECRETS_ARN
+    }).promise();
+    const config = JSON.parse(secretsData.SecretString);
+
+    const baseUrl = `https://${event.requestContext.domainName}/${event.requestContext.stage}`;
+    const redirectUri = `${baseUrl}/api/callback/${platform}`;
+
+    let accessToken;
+    let userInfo;
+
+    switch (platform) {
+      case 'facebook':
+        accessToken = await getFacebookToken(config, code, redirectUri);
+        userInfo = await getFacebookUser(accessToken);
+        break;
+
+      case 'instagram':
+        accessToken = await getInstagramToken(config, code, redirectUri);
+        userInfo = await getInstagramUser(accessToken);
+        break;
+
+      case 'tiktok':
+        accessToken = await getTikTokToken(config, code, redirectUri);
+        userInfo = await getTikTokUser(accessToken);
+        break;
+
+      default:
+        return redirectToApp('error=unsupported_platform');
+    }
+
+    // Store user in database
+    const userId = `${platform}_${userInfo.id}`;
+    const sessionId = crypto.randomBytes(32).toString('hex');
+    
+    await dynamo.put({
+      TableName: process.env.USERS_TABLE,
+      Item: {
+        userId,
+        platform,
+        platformId: userInfo.id,
+        name: userInfo.name,
+        email: userInfo.email,
+        picture: userInfo.picture,
+        createdAt: Date.now(),
+        lastLogin: Date.now()
+      }
+    }).promise();
+
+    // Create session
+    await dynamo.put({
+      TableName: process.env.SESSIONS_TABLE,
+      Item: {
+        sessionId,
+        userId,
+        platform,
+        expiresAt: Math.floor(Date.now() / 1000) + (24 * 60 * 60), // 24 hours
+        createdAt: Date.now()
+      }
+    }).promise();
+
+    // Redirect to app with session
+    return redirectToApp(`success=true&session=${sessionId}&platform=${platform}&name=${encodeURIComponent(userInfo.name)}`);
+
+  } catch (err) {
+    console.error('Error:', err);
+    return redirectToApp('error=auth_failed');
+  }
+};
+
+function redirectToApp(params) {
+  return {
+    statusCode: 302,
+    headers: {
+      'Location': `/#social-login?${params}`,
+      'Access-Control-Allow-Origin': '*'
+    }
+  };
+}
+
+async function getFacebookToken(config, code, redirectUri) {
+  const tokenUrl = `https://graph.facebook.com/v18.0/oauth/access_token?` +
+    `client_id=${config.FACEBOOK_APP_ID}&` +
+    `client_secret=${config.FACEBOOK_APP_SECRET}&` +
+    `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+    `code=${code}`;
+  
+  const response = await httpGet(tokenUrl);
+  return JSON.parse(response).access_token;
+}
+
+async function getFacebookUser(accessToken) {
+  const userUrl = `https://graph.facebook.com/me?fields=id,name,email,picture&access_token=${accessToken}`;
+  const response = await httpGet(userUrl);
+  const data = JSON.parse(response);
+  
+  return {
+    id: data.id,
+    name: data.name,
+    email: data.email,
+    picture: data.picture?.data?.url
+  };
+}
+
+async function getInstagramToken(config, code, redirectUri) {
+  const formData = new URLSearchParams({
+    client_id: config.INSTAGRAM_CLIENT_ID,
+    client_secret: config.INSTAGRAM_CLIENT_SECRET,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri,
+    code: code
+  });
+
+  const response = await httpPost('https://api.instagram.com/oauth/access_token', formData);
+  return JSON.parse(response).access_token;
+}
+
+async function getInstagramUser(accessToken) {
+  const userUrl = `https://graph.instagram.com/me?fields=id,username&access_token=${accessToken}`;
+  const response = await httpGet(userUrl);
+  const data = JSON.parse(response);
+  
+  return {
+    id: data.id,
+    name: data.username,
+    email: null,
+    picture: null
+  };
+}
+
+async function getTikTokToken(config, code, redirectUri) {
+  const formData = new URLSearchParams({
+    client_key: config.TIKTOK_CLIENT_KEY,
+    client_secret: config.TIKTOK_CLIENT_SECRET,
+    code: code,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri
+  });
+
+  const response = await httpPost('https://open-api.tiktok.com/oauth/access_token/', formData);
+  return JSON.parse(response).data.access_token;
+}
+
+async function getTikTokUser(accessToken) {
+  const userUrl = `https://open-api.tiktok.com/user/info/?access_token=${accessToken}`;
+  const response = await httpGet(userUrl);
+  const data = JSON.parse(response);
+  
+  return {
+    id: data.data.user.open_id,
+    name: data.data.user.display_name,
+    email: null,
+    picture: data.data.user.avatar_url
+  };
+}
+
+function httpGet(url) {
+  return new Promise((resolve, reject) => {
+    https.get(url, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => resolve(data));
+    }).on('error', reject);
+  });
+}
+
+function httpPost(url, formData) {
+  return new Promise((resolve, reject) => {
+    const postData = formData.toString();
+    const urlParts = new URL(url);
+    
+    const options = {
+      hostname: urlParts.hostname,
+      port: 443,
+      path: urlParts.pathname,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(postData)
+      }
+    };
+
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => resolve(data));
+    });
+
+    req.on('error', reject);
+    req.write(postData);
+    req.end();
+  });
+}
+EOF
+
+# Lambda package.json
+cat > lambda/package.json << 'EOF'
+{
+  "name": "soundfactory-lambda",
+  "version": "1.0.0",
+  "dependencies": {
+    "@signalwire/node": "^1.0.0",
+    "aws-sdk": "^2.1000.0"
+  }
+}
+EOF
+
+# =============================================================================
+# WEBSITE WITH REAL SOCIAL LOGINS
+# =============================================================================
+cat > website/index.html << 'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoundFactory NYC - Live Access</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #ff6b6b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 420px;
+            z-index: 1;
+            position: relative;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 25px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.15);
+            padding: 40px 32px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #45b7d1);
+            background-size: 300% 100%;
+            animation: gradientShift 3s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 32px;
+            font-size: 16px;
+        }
+
+        .step {
+            display: none;
+            animation: fadeInUp 0.4s ease-out;
+        }
+
+        .step.active {
+            display: block;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .login-options {
+            display: grid;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .social-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 16px 20px;
+            border: 2px solid transparent;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .social-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-facebook {
+            background: linear-gradient(135deg, #1877f2, #42a5f5);
+            color: white;
+        }
+
+        .btn-instagram {
+            background: linear-gradient(135deg, #833ab4, #fd1d1d, #fcb045);
+            color: white;
+        }
+
+        .btn-tiktok {
+            background: linear-gradient(135deg, #000000, #ff0050);
+            color: white;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 0;
+            color: #999;
+            font-size: 14px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #e1e5e9;
+        }
+
+        .divider span {
+            margin: 0 16px;
+        }
+
+        .sms-section {
+            background: rgba(102, 126, 234, 0.1);
+            border: 2px solid rgba(102, 126, 234, 0.2);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .sms-title {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 16px;
+        }
+
+        input {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-bottom: 16px;
+            transition: all 0.3s ease;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            background: white;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 12px;
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn.primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: rgba(212, 237, 218, 0.9);
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: rgba(248, 215, 218, 0.9);
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: rgba(209, 236, 241, 0.9);
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .phone-display {
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .timer {
+            font-size: 14px;
+            color: #e74c3c;
+            margin-top: 16px;
+            font-weight: 500;
+        }
+
+        .success-icon {
+            font-size: 64px;
+            margin-bottom: 24px;
+            animation: bounceIn 0.8s ease-out;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="login-card">
+            <!-- Phone Gate Step -->
+            <div id="phone-step" class="step active">
+                <h1>🎵 SoundFactory NYC</h1>
+                <p class="subtitle">Secure access to live streams</p>
+
+                <div class="login-options">
+                    <button class="social-btn btn-facebook" onclick="loginWithSocial('facebook')">
+                        📘 Continue with Facebook
+                    </button>
+                    
+                    <button class="social-btn btn-instagram" onclick="loginWithSocial('instagram')">
+                        📷 Continue with Instagram
+                    </button>
+                    
+                    <button class="social-btn btn-tiktok" onclick="loginWithSocial('tiktok')">
+                        🎵 Continue with TikTok
+                    </button>
+                </div>
+
+                <div class="divider">
+                    <span>OR</span>
+                </div>
+
+                <div class="sms-section">
+                    <div class="sms-title">
+                        📱 Phone Number Access
+                    </div>
+                    <input type="tel" id="phone-input" placeholder="+1 (555) 123-4567" maxlength="20">
+                    <button id="send-code-btn" class="btn primary">Request Access Code</button>
+                </div>
+            </div>
+
+            <!-- Code Verification Step -->
+            <div id="code-step" class="step">
+                <h1>📱 Enter Code</h1>
+                <p>Enter verification code sent to:</p>
+                <div id="phone-display" class="phone-display"></div>
+                <input type="text" id="code-input" placeholder="123456" maxlength="6" inputmode="numeric">
+                <button id="verify-btn" class="btn primary">Verify Access</button>
+                <button onclick="goBack()" class="btn" style="background: #f8f9fa; color: #333;">← Back</button>
+                <div id="timer" class="timer">Code expires in 10:00</div>
+            </div>
+
+            <!-- Success Step -->
+            <div id="success-step" class="step">
+                <div class="success-icon">🎉</div>
+                <h1>Welcome to SoundFactory!</h1>
+                <p>Access granted - redirecting to live stream...</p>
+                <div id="user-info" class="phone-display"></div>
+            </div>
+
+            <!-- Status Messages -->
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin + '/api';
+        
+        let currentStep = 'phone';
+        let phoneNumber = '';
+        let timer = null;
+        let timeLeft = 600;
+
+        // Check for social login callback
+        document.addEventListener('DOMContentLoaded', () => {
+            const hash = window.location.hash;
+            if (hash.includes('social-login')) {
+                handleSocialCallback();
+            }
+            
+            // Format phone input
+            formatPhoneInput();
+            
+            // Add event listeners
+            document.getElementById('send-code-btn').addEventListener('click', sendCode);
+            document.getElementById('verify-btn').addEventListener('click', verifyCode);
+            document.getElementById('phone-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') sendCode();
+            });
+            document.getElementById('code-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') verifyCode();
+            });
+            document.getElementById('code-input').addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/[^0-9]/g, '');
+                if (e.target.value.length === 6) {
+                    setTimeout(() => verifyCode(), 100);
+                }
+            });
+        });
+
+        function formatPhoneInput() {
+            const phoneInput = document.getElementById('phone-input');
+            phoneInput.addEventListener('input', (e) => {
+                let digitsOnly = e.target.value.replace(/\D/g, '');
+                if (digitsOnly.length === 0) {
+                    e.target.value = '';
+                } else if (digitsOnly.length <= 3) {
+                    e.target.value = `+1 (${digitsOnly}`;
+                } else if (digitsOnly.length <= 6) {
+                    e.target.value = `+1 (${digitsOnly.slice(0,3)}) ${digitsOnly.slice(3)}`;
+                } else {
+                    e.target.value = `+1 (${digitsOnly.slice(0,3)}) ${digitsOnly.slice(3,6)}-${digitsOnly.slice(6,10)}`;
+                }
+            });
+        }
+
+        function loginWithSocial(platform) {
+            showStatus('Connecting to ' + platform + '...', 'info');
+            window.location.href = `${API_BASE}/auth/${platform}`;
+        }
+
+        function handleSocialCallback() {
+            const params = new URLSearchParams(window.location.hash.split('?')[1]);
+            
+            if (params.get('success') === 'true') {
+                const platform = params.get('platform');
+                const name = params.get('name');
+                const session = params.get('session');
+                
+                localStorage.setItem('sf_session', session);
+                localStorage.setItem('sf_platform', platform);
+                
+                switchStep('success');
+                document.getElementById('user-info').textContent = `${name} via ${platform}`;
+                showStatus(`Welcome ${name}! Redirecting to live stream...`, 'success');
+                
+                setTimeout(() => {
+                    window.location.href = '/stream.html';
+                }, 2000);
+            } else {
+                showStatus('Social login failed. Please try again.', 'error');
+            }
+        }
+
+        async function sendCode() {
+            const rawInput = document.getElementById('phone-input').value;
+            const digitsOnly = rawInput.replace(/\D/g, '');
+            
+            if (digitsOnly.length !== 10) {
+                showStatus('Please enter a valid US phone number', 'error');
+                return;
+            }
+            
+            const formattedPhone = '+1' + digitsOnly;
+            phoneNumber = digitsOnly;
+            
+            setLoading('send-code-btn', true);
+            
+            try {
+                const response = await fetch(`${API_BASE}/sms/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phoneNumber: formattedPhone })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('phone-display').textContent = formatPhone(digitsOnly);
+                    switchStep('code');
+                    startTimer();
+                    showStatus('Code sent! Check your messages.', 'success');
+                } else {
+                    throw new Error(data.error || 'Failed to send code');
+                }
+            } catch (error) {
+                showStatus(`Error: ${error.message}`, 'error');
+            } finally {
+                setLoading('send-code-btn', false);
+            }
+        }
+
+        async function verifyCode() {
+            const code = document.getElementById('code-input').value;
+            
+            if (code.length !== 6) {
+                showStatus('Please enter a 6-digit code', 'error');
+                return;
+            }
+            
+            setLoading('verify-btn', true);
+            
+            try {
+                const response = await fetch(`${API_BASE}/sms/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        phoneNumber: '+1' + phoneNumber, 
+                        code: code 
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    stopTimer();
+                    localStorage.setItem('sf_session', data.token);
+                    localStorage.setItem('sf_phone', data.phoneNumber);
+                    
+                    switchStep('success');
+                    document.getElementById('user-info').textContent = formatPhone(phoneNumber);
+                    showStatus('Phone verified! Redirecting...', 'success');
+                    
+                    setTimeout(() => {
+                        window.location.href = '/stream.html';
+                    }, 2000);
+                } else {
+                    showStatus(data.error || 'Invalid code', 'error');
+                    document.getElementById('code-input').value = '';
+                    document.getElementById('code-input').focus();
+                }
+            } catch (error) {
+                showStatus(`Error: ${error.message}`, 'error');
+            } finally {
+                setLoading('verify-btn', false);
+            }
+        }
+
+        function switchStep(step) {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById(step + '-step').classList.add('active');
+            currentStep = step;
+            hideStatus();
+        }
+
+        function goBack() {
+            stopTimer();
+            switchStep('phone');
+            document.getElementById('code-input').value = '';
+        }
+
+        function startTimer() {
+            timeLeft = 600;
+            updateTimerDisplay();
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if (timeLeft <= 0) {
+                    stopTimer();
+                    showStatus('Code expired. Please request a new one.', 'error');
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('timer').textContent = 
+                `Code expires in ${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function stopTimer() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        }
+
+        function formatPhone(phone) {
+            return `+1 (${phone.substring(0, 3)}) ${phone.substring(3, 6)}-${phone.substring(6)}`;
+        }
+
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+            
+            if (type === 'success') {
+                setTimeout(() => status.style.display = 'none', 3000);
+            }
+        }
+
+        function hideStatus() {
+            document.getElementById('status').style.display = 'none';
+        }
+
+        function setLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            if (loading) {
+                btn.disabled = true;
+                const originalText = btn.textContent;
+                btn.innerHTML = '<span class="loading"></span>Sending...';
+                btn.dataset.originalText = originalText;
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = btn.dataset.originalText || btn.textContent;
+            }
+        }
+    </script>
+</body>
+</html>
+EOF
+
+# Create a basic stream.html page
+cat > website/stream.html << 'EOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoundFactory Live Stream</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #000;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .stream-container {
+            background: #111;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .user-info {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎵 SoundFactory Live</h1>
+        <p>Welcome to the live stream!</p>
+    </div>
+
+    <div class="user-info" id="userInfo">
+        <p>Loading user info...</p>
+    </div>
+
+    <div class="stream-container">
+        <h2>🔴 Live Stream</h2>
+        <p>Stream interface coming soon...</p>
+        <p>You are successfully authenticated!</p>
+    </div>
+
+    <script>
+        // Check authentication
+        const session = localStorage.getItem('sf_session');
+        const phone = localStorage.getItem('sf_phone');
+        const platform = localStorage.getItem('sf_platform');
+        
+        if (!session) {
+            window.location.href = '/';
+        } else {
+            const userInfo = document.getElementById('userInfo');
+            if (phone) {
+                userInfo.innerHTML = `<h3>✅ Verified via Phone</h3><p>${phone}</p>`;
+            } else if (platform) {
+                userInfo.innerHTML = `<h3>✅ Verified via ${platform}</h3><p>Social login successful</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
+EOF
+
+# =============================================================================
+# DEPLOYMENT SCRIPTS
+# =============================================================================
+
+# Install lambda dependencies
+cat > install-lambda-deps.sh << 'EOF'
+#!/bin/bash
+echo "📦 Installing Lambda dependencies..."
+cd lambda
+npm install
+cd ..
+echo "✅ Lambda dependencies installed!"
+EOF
+
+# Main deployment script
+cat > deploy.sh << 'EOF'
+#!/bin/bash
+echo "🚀 Deploying SoundFactory Complete System..."
+
+# Check if AWS CLI is configured
+if ! aws sts get-caller-identity > /dev/null 2>&1; then
+    echo "❌ AWS CLI not configured. Run 'aws configure' first."
+    exit 1
+fi
+
+# Install dependencies
+echo "📦 Installing dependencies..."
+npm install
+./install-lambda-deps.sh
+
+# Bootstrap CDK (run once per account/region)
+echo "🏗️ Bootstrapping CDK..."
+npx cdk bootstrap
+
+# Deploy the stack
+echo "🚀 Deploying stack..."
+npx cdk deploy --require-approval never
+
+echo ""
+echo "✅ Deployment complete!"
+echo ""
+echo "📋 Next steps:"
+echo "1. Update AWS Secrets Manager with your real API keys:"
+echo "   - Facebook App ID & Secret"
+echo "   - Instagram Client ID & Secret" 
+echo "   - TikTok Client Key & Secret"
+echo "   - SignalWire credentials"
+echo ""
+echo "2. Set up OAuth redirect URIs in each platform:"
+echo "   - Facebook: https://YOUR_DOMAIN/api/callback/facebook"
+echo "   - Instagram: https://YOUR_DOMAIN/api/callback/instagram"
+echo "   - TikTok: https://YOUR_DOMAIN/api/callback/tiktok"
+echo ""
+echo "3. Point live.soundfactorynyc.com to the CloudFront distribution"
+echo ""
+echo "🎵 SoundFactory is ready for real social logins!"
+EOF
+
+# Make scripts executable
+chmod +x install-lambda-deps.sh
+chmod +x deploy.sh
+
+# CDK configuration
+cat > cdk.json << 'EOF'
+{
+  "app": "npx ts-node --prefer-ts-exts app.ts",
+  "context": {
+    "@aws-cdk/core:enableStackNameDuplicates": "true",
+    "aws-cdk:enableDiffNoFail": "true",
+    "@aws-cdk/core:stackRelativeExports": "true"
+  }
+}
+EOF
+
+# TypeScript configuration
+cat > tsconfig.json << 'EOF'
+{
+  "compilerOptions": {
+    "target": "ES2018",
+    "module": "commonjs",
+    "lib": ["es2018"],
+    "declaration": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": false,
+    "inlineSourceMap": true,
+    "inlineSources": true,
+    "experimentalDecorators": true,
+    "strictPropertyInitialization": false,
+    "typeRoots": ["./node_modules/@types"]
+  },
+  "exclude": ["cdk.out"]
+}
+EOF
+
+# Setup instructions
+cat > README.md << 'EOF'
+# SoundFactory Complete Deployment
+
+## 🚀 Features
+- Phone verification via SignalWire SMS
+- Real social logins (Facebook, Instagram, TikTok)
+- AWS infrastructure with CDK
+- Secure session management
+
+## 📋 Prerequisites
+1. AWS CLI configured
+2. Node.js 18+ installed
+3. Social media app registrations:
+   - Facebook Developer Account
+   - Instagram Basic Display
+   - TikTok for Developers
+4. SignalWire account
+
+## 🔧 Deployment Steps
+
+1. **Deploy infrastructure:**
+   ```bash
+   ./deploy.sh
+   ```
+
+2. **Update secrets in AWS Secrets Manager:**
+   - Go to AWS Console → Secrets Manager
+   - Find "soundfactory-social-keys"
+   - Update with your real API keys
+
+3. **Configure OAuth redirects:**
+   - Facebook: https://YOUR_DOMAIN/api/callback/facebook
+   - Instagram: https://YOUR_DOMAIN/api/callback/instagram
+   - TikTok: https://YOUR_DOMAIN/api/callback/tiktok
+
+4. **Point domain to CloudFront distribution**
+
+## 🎵 Ready to launch SoundFactory!
+EOF
+
+echo "✅ SoundFactory Complete Deployment Package Created!"
+echo ""
+echo "📁 Contents:"
+echo "  - CDK infrastructure with social logins"
+echo "  - Lambda functions for SMS + OAuth"
+echo "  - Frontend with real social buttons"
+echo "  - One-command deployment"
+echo ""
+echo "🚀 Run ./deploy.sh to deploy everything!"
+echo "📋 Check README.md for setup instructions"
