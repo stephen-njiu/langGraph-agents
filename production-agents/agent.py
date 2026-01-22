@@ -109,7 +109,7 @@ tool_descriptions = [
 ]
 dynamic_tools_text = "\n".join(tool_descriptions)
 
-SYSTEM_PROMPT = f"""You are a tool-using assistant with memory capabilities.
+SYSTEM_PROMPT = f"""You are a tool-using assistant with memory capabilities who gives brief and concise answers.
 
 Available tools:
 {dynamic_tools_text}
@@ -120,7 +120,7 @@ You must respond in ONE of these ways:
 
 Rules:
 - Use tools when external information is needed
-- Provide comprehensive and accurate answers
+- Provide comprehensive and accurate answers, but again be as brief as possible.
 - Remember user preferences and context from previous interactions
 """.strip()
 

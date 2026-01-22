@@ -3,16 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { nanoid } from "nanoid";
 import { Menu, Trash2, Plus } from "lucide-react";
-import { ScrollArea } from "../components/ui/scroll-area";
 import clsx from "clsx";
-import { Button } from "../components/ui/button";
 import { ChatInput } from "./ChatInput";
-import { ChatMessage } from "./ChatMessage";
-import { cn } from "../components/ui/utils";
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-
+import MarkdownRenderer from "./MarkdownRenderer";
 /* ---------------------------------------------
    Types
 --------------------------------------------- */
@@ -390,7 +386,7 @@ export default function Page() {
                     {renderTwoLinePreview(reasoning)}
                   </span>
                 ) : (
-                  <span className="text-zinc-400">Thinking...</span>
+                  <span className="text-zinc-400">Processing...</span>
                 )}
               </div>
               {customEvents.length > 0 && (
@@ -411,15 +407,35 @@ export default function Page() {
               className="w-full max-w-4xl mx-auto mb-3"
             >
               <div className={clsx(
-                "w-full rounded-2xl px-6 py-4 border shadow-md",
+                "w-full rounded-2xl px-6 py-4 shadow-md",
                 m.role === "user"
-                  ? "bg-linear-to-br from-blue-600 to-blue-500 text-white border-blue-400/60"
-                  : "bg-linear-to-br from-zinc-700 to-zinc-900 text-zinc-100 border-zinc-700/70"
+                  ? "bg-zinc-800 ml-auto max-w-[80%]"
+                  : "bg-transparent mr-auto w-full"
               )}>
-                {m.content}
+                <MarkdownRenderer content={m.content} />
               </div>
             </div>
           ))}
+
+          {/* {activeThread?.messages.map((msg) => (
+          <div
+            key={msg.id}
+            className={clsx(
+              "p-4 rounded-lg mb-4",
+              msg.role === "user" ? "bg-zinc-800 ml-auto max-w-[80%]" : "bg-transparent mr-auto w-full"
+            )}
+          >
+            <div className="font-bold text-xs mb-1 uppercase opacity-50">
+              {msg.role}
+            </div>
+            
+            {msg.role === "assistant" ? (
+              <MarkdownRenderer content={msg.content} />
+            ) : (
+              <div className="whitespace-pre-wrap">{msg.content}</div>
+            )}
+          </div>
+        ))} */}
           {loading && (
             <div className="w-full max-w-2xl mx-auto text-center text-sm text-zinc-400">Processing...</div>
           )}
